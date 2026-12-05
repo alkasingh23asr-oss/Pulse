@@ -44,7 +44,15 @@ export function settle(call: Call, user: User, now: number) {
     return;
   }
 
-  if (connectionLost) endCall(call, "connection_lost", call.lastSeenAt);
+  if (connectionLost) {
+    // Refund minutes that started after the last heartbeat.
+    const extra = call.minutesCharged - minutesStarted;
+    if (extra > 0) {
+      user.balance += extra * RATE_PER_MINUTE;
+      call.minutesCharged -= extra;
+    }
+    endCall(call, "connection_lost", call.lastSeenAt);
+  }
 }
 
 export function hangUp(call: Call, user: User, now: number) {

@@ -119,3 +119,17 @@ test("a call ends if heartbeats stop, and silent time is not charged", async (t)
   assert.equal(result.body.call.end_reason, "connection_lost");
   assert.equal(result.body.balance, 4);
 });
+test("no charge for a minute that starts after the last heartbeat", async (t) => {
+  const s = await setup(t, 5);
+  const id = (await s.start()).body.call.id;
+  for (const seconds of [15, 15, 15, 10]) {
+    s.wait(seconds);
+    await s.heartbeat(id); // last heartbeat at 55s
+  }
+  for (let i = 0; i < 60; i++) s.wait(1); // app is gone, server keeps checking
+
+  const result = await s.api("GET", `/calls/${id}`);
+  assert.equal(result.body.call.end_reason, "connection_lost");
+  assert.equal(result.body.call.charged, 1);
+  assert.equal(result.body.balance, 4);
+});
